@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SignalBot Dashboard</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #0d1117; --card: #161b22; --border: #30363d;
+  --green: #3fb950; --red: #f85149; --amber: #d29922;
+  --blue: #58a6ff; --text: #c9d1d9; --muted: #8b949e;
+}
+body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, monospace; font-size: 14px; min-height: 100vh; }
+a { color: var(--blue); }
+
+/* HEADER */
+header { display: flex; align-items: center; justify-content: space-between; padding: 12px 24px; background: var(--card); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 100; }
+.header-left { display: flex; align-items: center; gap: 12px; }
+.logo { font-size: 20px; font-weight: 700; letter-spacing: 1px; color: var(--blue); }
+.logo span { color: var(--text); font-weight: 400; font-size: 13px; margin-left: 6px; }
+.header-right { display: flex; align-items: center; gap: 14px; }
+.status-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); display: inline-block; transition: background 0.3s; }
+.status-dot.connected { background: var(--green); box-shadow: 0 0 6px var(--green); }
+.status-dot.error { background: var(--red); }
+.last-updated { color: var(--muted); font-size: 12px; }
+.btn { padding: 6px 14px; border-radius: 6px; border: 1px solid var(--border); background: transparent; color: var(--text); cursor: pointer; font-size: 13px; transition: all 0.2s; }
+.btn:hover { border-color: var(--blue); color: var(--blue); }
+.btn-primary { background: var(--blue); color: #0d1117; border-color: var(--blue); font-weight: 600; }
+.btn-primary:hover { background: #79b8ff; color: #0d1117; }
+.btn-demo { background: transparent; border-color: var(--amber); color: var(--amber); }
+.btn-demo:hover { background: rgba(210,153,34,0.1); }
+.btn-sm { padding: 4px 10px; font-size: 12px; }
+
+/* LAYOUT */
+main { max-width: 1200px; margin: 0 auto; padding: 20px 24px; display: flex; flex-direction: column; gap: 16px; }
+
+/* CARDS */
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.card-header { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid var(--border); cursor: pointer; user-select: none; }
+.card-header h2 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted); }
+.card-body { padding: 16px; }
+.collapse-icon { color: var(--muted); font-size: 12px; transition: transform 0.2s; }
+.collapsed .collapse-icon { transform: rotate(-90deg); }
+.collapsed .card-body { display: none; }
+
+/* CONNECTION PANEL */
+.conn-grid { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 10px; align-items: end; }
+.field { display: flex; flex-direction: column; gap: 4px; }
+.field label { font-size: 12px; color: var(--muted); }
+.field input { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; color: var(--text); padding: 7px 10px; font-size: 13px; outline: none; transition: border-color 0.2s; }
+.field input:focus { border-color: var(--blue); }
+.conn-status { margin-top: 10px; font-size: 13px; min-height: 18px; }
+.conn-status.ok { color: var(--green); }
+.conn-status.err { color: var(--red); }
+
+/* STAT BOXES */
+.stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.stat-box { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 16px; display: flex; flex-direction: column; gap: 6px; }
+.stat-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted); }
+.stat-value { font-size: 24px; font-weight: 700; color: var(--text); line-height: 1; }
+.stat-value.green { color: var(--green); }
+.stat-value.red { color: var(--red); }
+.stat-value.blue { color: var(--blue); }
+.stat-sub { font-size: 12px; color: var(--muted); }
+
+/* TABLE */
+.tbl-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; padding: 10px 12px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted); border-bottom: 1px solid var(--border); white-space: nowrap; }
+td { padding: 10px 12px; border-bottom: 1px solid rgba(48,54,61,0.6); vertical-align: middle; }
+tr:last-child td { border-bottom: none; }
+tr.long td:first-child { border-left: 3px solid var(--green); }
+tr.short td:first-child { border-left: 3px solid var(--red); }
+.badge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; }
+.badge-long { background: rgba(63,185,80,0.15); color: var(--green); }
+.badge-short { background: rgba(248,81,73,0.15); color: var(--red); }
+.badge-neutral { background: rgba(210,153,34,0.15); color: var(--amber); }
+.regime { font-size: 11px; color: var(--muted); font-style: italic; }
+.pair { font-weight: 600; font-size: 14px; }
+.since { color: var(--muted); font-size: 12px; }
+.score-dots { letter-spacing: 2px; font-size: 13px; }
+.dot-fill { color: var(--blue); }
+.dot-empty { color: var(--border); }
+.strats { font-size: 12px; color: var(--muted); max-width: 200px; }
+.tag-full { font-family: monospace; font-size: 12px; color: var(--text); max-width: 280px; word-break: break-all; }
+
+/* SPINNER */
+.spinner-wrap { display: flex; align-items: center; justify-content: center; padding: 32px; gap: 10px; color: var(--muted); }
+.spinner { width: 20px; height: 20px; border: 2px solid var(--border); border-top-color: var(--blue); border-radius: 50%; animation: spin 0.7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* EMPTY STATE */
+.empty { text-align: center; padding: 32px; color: var(--muted); font-size: 13px; }
+
+/* FOOTER */
+footer { text-align: center; padding: 16px; color: var(--muted); font-size: 12px; border-top: 1px solid var(--border); margin-top: 8px; }
+
+/* AUTO-REFRESH toggle */
+.refresh-active { border-color: var(--green); color: var(--green); }
+
+@media (max-width: 700px) {
+  .conn-grid { grid-template-columns: 1fr 1fr; }
+  .stats-row { grid-template-columns: 1fr 1fr; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-left">
+    <div class="logo">SignalBot <span>Freqtrade Dashboard</span></div>
+  </div>
+  <div class="header-right">
+    <button class="btn btn-sm btn-demo" id="demoBtn" onclick="loadDemo()">Demo Mode</button>
+    <button class="btn btn-sm" id="refreshToggle" onclick="toggleAutoRefresh()">Auto-Refresh: OFF</button>
+    <span class="status-dot" id="statusDot"></span>
+    <span class="last-updated" id="lastUpdated">Not connected</span>
+  </div>
+</header>
+
+<main>
+
+  <!-- CONNECTION PANEL -->
+  <div class="card" id="connCard">
+    <div class="card-header" onclick="toggleCard('connCard')">
+      <h2>Connection</h2>
+      <span class="collapse-icon">&#9660;</span>
+    </div>
+    <div class="card-body">
+      <div class="conn-grid">
+        <div class="field">
+          <label>API URL</label>
+          <input type="text" id="apiUrl" value="http://localhost:8080" placeholder="http://localhost:8080">
+        </div>
+        <div class="field">
+          <label>Username</label>
+          <input type="text" id="apiUser" placeholder="freqtrade">
+        </div>
+        <div class="field">
+          <label>Password</label>
+          <input type="password" id="apiPass" placeholder="••••••••">
+        </div>
+        <button class="btn btn-primary" onclick="connect()">Connect</button>
+      </div>
+      <div class="conn-status" id="connStatus"></div>
+    </div>
+  </div>
+
+  <!-- BOT STATUS ROW -->
+  <div class="stats-row" id="statsRow">
+    <div class="stat-box">
+      <div class="stat-label">Bot State</div>
+      <div class="stat-value blue" id="statState">—</div>
+      <div class="stat-sub" id="statMode">—</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">Wallet Balance</div>
+      <div class="stat-value" id="statBalance">—</div>
+      <div class="stat-sub" id="statCurrency">USDT</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">Open Trades</div>
+      <div class="stat-value" id="statTrades">—</div>
+      <div class="stat-sub" id="statMaxTrades">Max: —</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">Today's P&amp;L</div>
+      <div class="stat-value" id="statPnl">—</div>
+      <div class="stat-sub" id="statPnlAbs">—</div>
+    </div>
+  </div>
+
+  <!-- ACTIVE SIGNALS -->
+  <div class="card">
+    <div class="card-header">
+      <h2>Active Signals</h2>
+    </div>
+    <div class="card-body" style="padding:0">
+      <div id="signalsContainer">
+        <div class="empty">Connect to load signals.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RECENT ENTRIES -->
+  <div class="card">
+    <div class="card-header">
+      <h2>Recent Entries</h2>
+    </div>
+    <div class="card-body" style="padding:0">
+      <div id="entriesContainer">
+        <div class="empty">Connect to load entries.</div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<footer>
+  Signals are for decision support only. Not financial advice.
+</footer>
+
+<script>
+// ── State ──────────────────────────────────────────────────────────────────
+let token = null;
+let autoRefreshTimer = null;
+let autoRefreshOn = false;
+let recentEntries = [];
+const MAX_ENTRIES = 10;
+
+// ── Helpers ────────────────────────────────────────────────────────────────
+function setStatus(cls, msg) {
+  const el = document.getElementById('connStatus');
+  el.className = 'conn-status ' + cls;
+  el.textContent = msg;
+}
+
+function setDot(state) {
+  const dot = document.getElementById('statusDot');
+  dot.className = 'status-dot ' + state;
+}
+
+function setLastUpdated(t) {
+  document.getElementById('lastUpdated').textContent = t ? 'Updated: ' + t : 'Not connected';
+}
+
+function toggleCard(id) {
+  document.getElementById(id).classList.toggle('collapsed');
+}
+
+function spinner(containerId) {
+  document.getElementById(containerId).innerHTML =
+    '<div class="spinner-wrap"><div class="spinner"></div> Loading…</div>';
+}
+
+function formatTime(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso.endsWith('Z') ? iso : iso + 'Z');
+  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+function timeSince(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso.endsWith('Z') ? iso : iso + 'Z');
+  const diff = Math.floor((Date.now() - d.getTime()) / 1000);
+  if (diff < 60) return diff + 's ago';
+  if (diff < 3600) return Math.floor(diff / 60) + 'm ago';
+  if (diff < 86400) return Math.floor(diff / 3600) + 'h ago';
+  return Math.floor(diff / 86400) + 'd ago';
+}
+
+function scoreDots(n, total) {
+  total = total || 8;
+  let out = '';
+  for (let i = 0; i < total; i++) {
+    out += i < n
+      ? '<span class="dot-fill">●</span>'
+      : '<span class="dot-empty">○</span>';
+  }
+  return '<span class="score-dots">' + out + '</span>';
+}
+
+// Parse enter_tag: "[regime] N/8 Strategy1+Strategy2"
+function parseTag(tag) {
+  if (!tag) return { regime: '—', score: 0, total: 8, strategies: '—' };
+  const regimeMatch = tag.match(/^\[([^\]]+)\]/);
+  const regime = regimeMatch ? regimeMatch[1] : '—';
+  const scoreMatch = tag.match(/(\d+)\/(\d+)/);
+  const score = scoreMatch ? parseInt(scoreMatch[1]) : 0;
+  const total = scoreMatch ? parseInt(scoreMatch[2]) : 8;
+  const afterScore = tag.replace(/^\[[^\]]+\]\s*/, '').replace(/\d+\/\d+\s*/, '');
+  const strategies = afterScore.trim() || '—';
+  return { regime, score, total, strategies };
+}
+
+// ── API ────────────────────────────────────────────────────────────────────
+function apiUrl() { return document.getElementById('apiUrl').value.replace(/\/$/, ''); }
+
+async function apiFetch(path, opts) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (token) headers['Authorization'] = 'Bearer ' + token;
+  const res = await fetch(apiUrl() + path, { headers, ...opts });
+  if (!res.ok) throw new Error(res.status + ' ' + res.statusText);
+  return res.json();
+}
+
+async function connect() {
+  setStatus('', 'Connecting…');
+  try {
+    const user = document.getElementById('apiUser').value;
+    const pass = document.getElementById('apiPass').value;
+    const data = await apiFetch('/api/v1/token/login', {
+      method: 'POST',
+      body: JSON.stringify({ username: user, password: pass })
+    });
+    token = data.access_token;
+    setStatus('ok', 'Connected.');
+    setDot('connected');
+    document.getElementById('connCard').classList.add('collapsed');
+    await refreshAll();
+  } catch (e) {
+    setStatus('err', 'Error: ' + e.message);
+    setDot('error');
+  }
+}
+
+async function refreshAll() {
+  if (!token) return;
+  try {
+    const [status, profit, count] = await Promise.all([
+      apiFetch('/api/v1/status'),
+      apiFetch('/api/v1/profit'),
+      apiFetch('/api/v1/count')
+    ]);
+    renderStats(profit, count);
+    renderSignals(status);
+    trackEntries(status);
+    renderEntries();
+    setLastUpdated(new Date().toLocaleTimeString());
+    setDot('connected');
+  } catch (e) {
+    setDot('error');
+    setLastUpdated('Fetch error');
+  }
+}
+
+// ── Render Stats ───────────────────────────────────────────────────────────
+function renderStats(profit, count) {
+  const balance = profit.profit_closed_coin_sum != null
+    ? profit.profit_closed_coin_sum.toFixed(2)
+    : (profit.profit_all_coin_sum || 0).toFixed(2);
+
+  document.getElementById('statState').textContent = 'Running';
+  document.getElementById('statState').className = 'stat-value green';
+  document.getElementById('statMode').textContent = profit.is_mock ? 'Dry-Run' : 'Live';
+
+  document.getElementById('statBalance').textContent =
+    (profit.profit_closed_coin_sum !== undefined ? profit.profit_closed_coin_sum.toFixed(4) : '—');
+  document.getElementById('statCurrency').textContent = profit.stake_currency || 'USDT';
+
+  const open = count.current != null ? count.current : '—';
+  const max = count.max != null ? count.max : '—';
+  document.getElementById('statTrades').textContent = open;
+  document.getElementById('statMaxTrades').textContent = 'Max: ' + max;
+
+  const pnlPct = profit.profit_all_percent_mean != null
+    ? (profit.profit_all_percent_mean * 100).toFixed(2)
+    : null;
+  const pnlEl = document.getElementById('statPnl');
+  if (pnlPct != null) {
+    pnlEl.textContent = (pnlPct >= 0 ? '+' : '') + pnlPct + '%';
+    pnlEl.className = 'stat-value ' + (pnlPct >= 0 ? 'green' : 'red');
+  } else {
+    pnlEl.textContent = '—';
+    pnlEl.className = 'stat-value';
+  }
+  const pnlAbs = profit.profit_all_coin_sum != null
+    ? (profit.profit_all_coin_sum >= 0 ? '+' : '') + profit.profit_all_coin_sum.toFixed(4)
+    : '—';
+  document.getElementById('statPnlAbs').textContent = pnlAbs + ' ' + (profit.stake_currency || '');
+}
+
+// ── Render Signals ─────────────────────────────────────────────────────────
+function renderSignals(trades) {
+  const c = document.getElementById('signalsContainer');
+  if (!trades || !trades.length) {
+    c.innerHTML = '<div class="empty">No open trades.</div>';
+    return;
+  }
+  let rows = '';
+  for (const t of trades) {
+    const side = (t.is_short ? 'SHORT' : 'LONG');
+    const cls = t.is_short ? 'short' : 'long';
+    const { regime, score, total, strategies } = parseTag(t.enter_tag || t.open_order_id);
+    const badgeCls = t.is_short ? 'badge-short' : 'badge-long';
+    rows += `<tr class="${cls}">
+      <td class="pair">${t.pair}</td>
+      <td><span class="badge ${badgeCls}">${side}</span></td>
+      <td><span class="regime">${regime}</span></td>
+      <td>${scoreDots(score, total)} <small style="color:var(--muted)">${score}/${total}</small></td>
+      <td class="strats">${strategies}</td>
+      <td class="since">${timeSince(t.open_date)}</td>
+    </tr>`;
+  }
+  c.innerHTML = `<div class="tbl-wrap"><table>
+    <thead><tr><th>Pair</th><th>Direction</th><th>Regime</th><th>Score</th><th>Strategies Fired</th><th>Since</th></tr></thead>
+    <tbody>${rows}</tbody>
+  </table></div>`;
+}
+
+// ── Recent Entries ─────────────────────────────────────────────────────────
+function trackEntries(trades) {
+  if (!trades) return;
+  for (const t of trades) {
+    const key = t.trade_id || t.pair;
+    if (!recentEntries.find(e => e.key === key)) {
+      recentEntries.unshift({
+        key, time: t.open_date, pair: t.pair,
+        side: t.is_short ? 'SHORT' : 'LONG',
+        tag: t.enter_tag || '—'
+      });
+    }
+  }
+  if (recentEntries.length > MAX_ENTRIES) recentEntries = recentEntries.slice(0, MAX_ENTRIES);
+}
+
+function renderEntries() {
+  const c = document.getElementById('entriesContainer');
+  if (!recentEntries.length) {
+    c.innerHTML = '<div class="empty">No recent entries.</div>';
+    return;
+  }
+  let rows = '';
+  for (const e of recentEntries) {
+    const cls = e.side === 'SHORT' ? 'short' : 'long';
+    const badgeCls = e.side === 'SHORT' ? 'badge-short' : 'badge-long';
+    rows += `<tr class="${cls}">
+      <td class="since">${formatTime(e.time)}</td>
+      <td class="pair">${e.pair}</td>
+      <td><span class="badge ${badgeCls}">${e.side}</span></td>
+      <td class="tag-full">${e.tag}</td>
+    </tr>`;
+  }
+  c.innerHTML = `<div class="tbl-wrap"><table>
+    <thead><tr><th>Time</th><th>Pair</th><th>Side</th><th>Entry Tag</th></tr></thead>
+    <tbody>${rows}</tbody>
+  </table></div>`;
+}
+
+// ── Auto-Refresh ───────────────────────────────────────────────────────────
+function toggleAutoRefresh() {
+  autoRefreshOn = !autoRefreshOn;
+  const btn = document.getElementById('refreshToggle');
+  if (autoRefreshOn) {
+    btn.textContent = 'Auto-Refresh: ON';
+    btn.classList.add('refresh-active');
+    autoRefreshTimer = setInterval(refreshAll, 30000);
+    if (token) refreshAll();
+  } else {
+    btn.textContent = 'Auto-Refresh: OFF';
+    btn.classList.remove('refresh-active');
+    clearInterval(autoRefreshTimer);
+  }
+}
+
+// ── Demo Mode ──────────────────────────────────────────────────────────────
+function loadDemo() {
+  const now = new Date();
+  const ago90m = new Date(now - 90 * 60000).toISOString();
+  const ago15m = new Date(now - 15 * 60000).toISOString();
+
+  const mockTrades = [
+    {
+      trade_id: 1, pair: 'BTC/USDT', is_short: false,
+      open_date: ago90m,
+      enter_tag: '[trending] 3/8 EMA-Trend+Momentum+Breakout',
+      open_rate: 68450.0, current_rate: 69120.5, profit_pct: 0.98
+    },
+    {
+      trade_id: 2, pair: 'ETH/USDT', is_short: true,
+      open_date: ago15m,
+      enter_tag: '[ranging] 2/8 MeanRev+Fibonacci',
+      open_rate: 3512.0, current_rate: 3488.0, profit_pct: 0.68
+    }
+  ];
+
+  const mockProfit = {
+    profit_closed_coin_sum: 142.38, profit_all_coin_sum: 142.38,
+    profit_all_percent_mean: 0.0183, stake_currency: 'USDT', is_mock: true
+  };
+
+  const mockCount = { current: 2, max: 5 };
+
+  token = 'demo';
+  setStatus('ok', 'Demo mode active — showing mock data.');
+  setDot('connected');
+  document.getElementById('connCard').classList.add('collapsed');
+  renderStats(mockProfit, mockCount);
+  renderSignals(mockTrades);
+  trackEntries(mockTrades);
+  renderEntries();
+  setLastUpdated(now.toLocaleTimeString());
+
+  document.getElementById('statState').textContent = 'Running';
+  document.getElementById('statState').className = 'stat-value green';
+  document.getElementById('statMode').textContent = 'Dry-Run (Demo)';
+}
+</script>
+</body>
+</html>

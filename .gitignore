@@ -5,6 +5,7 @@ config*.json
 *.sqlite-wal
 logfile.txt
 user_data/*
+!user_data/strategies/
 !user_data/strategy/sample_strategy.py
 !user_data/notebooks
 !user_data/models
@@ -114,5 +115,6 @@ target/
 !config_examples/config_full.example.json
 !config_examples/config_kraken.example.json
 !config_examples/config_freqai.example.json
+!config_examples/config_signalbot.example.json
 
 docker-compose-*.yml
